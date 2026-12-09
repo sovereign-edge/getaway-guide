@@ -9,8 +9,8 @@ and fastlane `supply` read). This file covers the forms Play Console asks for th
 - Default language: English (United States)
 - App or game: App. Category: Books & Reference (Entertainment also fits).
 - Contact email: a support address of Sovereign Edge Inc. (Play shows it publicly). Website:
-  https://github.com/frenchtoastbig7-ux/getaway-guide
-- Privacy policy URL: https://github.com/frenchtoastbig7-ux/getaway-guide/blob/main/PRIVACY.md
+  https://github.com/sovereign-edge/getaway-guide
+- Privacy policy URL: https://github.com/sovereign-edge/getaway-guide/blob/main/PRIVACY.md
 - Price: free. No ads. No in-app purchases.
 
 ## Release

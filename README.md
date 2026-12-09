@@ -9,7 +9,7 @@ playthrough. AI is an optional extra on top, never a requirement. The app contai
 
 ## Install
 
-Download the APK from the [latest release](https://github.com/frenchtoastbig7-ux/getaway-guide/releases/latest) and open
+Download the APK from the [latest release](https://github.com/sovereign-edge/getaway-guide/releases/latest) and open
 it on an Android phone (Android 12 or newer). Android will ask you to allow installing from your browser or file
 manager the first time. The guide is built in, so the app works straight away with no account, key or network.
 

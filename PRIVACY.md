@@ -33,4 +33,4 @@ The app is a guide to a game rated for adults and is not directed at children.
 
 ## Contact
 
-Questions about this policy: open an issue at https://github.com/frenchtoastbig7-ux/getaway-guide/issues.
+Questions about this policy: open an issue at https://github.com/sovereign-edge/getaway-guide/issues.
