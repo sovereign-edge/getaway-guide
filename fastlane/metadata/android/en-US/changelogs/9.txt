@@ -1,0 +1,1 @@
+Housekeeping release: the source, privacy and issue links now point to Sovereign Edge's new GitHub home. No change to the guide or features.
