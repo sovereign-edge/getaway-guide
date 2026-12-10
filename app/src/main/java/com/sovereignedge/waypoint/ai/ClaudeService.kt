@@ -2,6 +2,7 @@ package com.sovereignedge.waypoint.ai
 
 import com.anthropic.client.AnthropicClient
 import com.anthropic.client.okhttp.AnthropicOkHttpClient
+import com.anthropic.core.http.AsyncStreamResponse
 import com.anthropic.errors.AnthropicInvalidDataException
 import com.anthropic.errors.AnthropicIoException
 import com.anthropic.errors.AnthropicServiceException
@@ -12,19 +13,24 @@ import com.anthropic.helpers.BetaMessageAccumulator
 import com.anthropic.models.beta.messages.BetaContentBlockParam
 import com.anthropic.models.beta.messages.BetaMessageParam
 import com.anthropic.models.beta.messages.BetaOutputConfig
+import com.anthropic.models.beta.messages.BetaRawMessageStreamEvent
 import com.anthropic.models.beta.messages.BetaStopReason
 import com.anthropic.models.beta.messages.BetaTextBlockParam
 import com.anthropic.models.beta.messages.BetaWebSearchTool20260209
 import com.anthropic.models.beta.messages.MessageCreateParams
 import com.sovereignedge.waypoint.Settings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
+import java.util.Optional
+import java.util.concurrent.CompletionException
 import kotlin.jvm.optionals.getOrNull
 
 data class Turn(val isUser: Boolean, val text: String)
+
+/** A web page an answer was drawn from. */
+data class SourceLink(val title: String, val url: String)
 
 /**
  * Direct calls to the Claude API with the user's own key. Nothing goes through a server of ours: the phone talks
@@ -52,16 +58,29 @@ class ClaudeService(private val settings: Settings) {
     }
 
     /**
-     * Streams one assistant turn for [history] and returns the full text. With web search on, the search runs on
-     * Anthropic's side inside the same request; a long search can end the response early with `pause_turn`, in
-     * which case the partial turn is sent back so the model carries on. Cancelling the calling coroutine closes the
-     * HTTP response, which is the only way to interrupt the blocking read.
+     * Result of a streamed turn. [complete] is false when the reply ended early (length limit, terminal refusal,
+     * or search continuation limit); on terminal [refused], partial text is discarded.
      */
-    suspend fun stream(system: String, history: List<Turn>, onEvent: suspend (Event) -> Unit): String {
-        val client = client()
+    data class Reply(
+        val text: String,
+        val complete: Boolean,
+        val refused: Boolean = false,
+        /** The web pages the answer cites, in the order they were first cited. */
+        val sources: List<SourceLink> = emptyList(),
+    )
+
+    /**
+     * Streams one assistant turn for [history] and returns a [Reply]. With web search on, the search runs on
+     * Anthropic's side inside the same request; a long search can end the response early with `pause_turn`, in
+     * which case the partial turn is sent back so the model carries on. Uses the SDK's async streaming call so
+     * cancelling the coroutine aborts the HTTP request both while waiting for headers and while reading events.
+     */
+    suspend fun stream(system: String, history: List<Turn>, onEvent: suspend (Event) -> Unit): Reply {
+        val client = withContext(Dispatchers.IO) { client() }
         val snapshot = settings.current
         val messages = history.map { it.toParam() }.toMutableList()
         val text = StringBuilder()
+        val sources = LinkedHashMap<String, SourceLink>()
 
         repeat(MAX_CONTINUATIONS) {
             val params = MessageCreateParams.builder()
@@ -82,39 +101,46 @@ class ClaudeService(private val settings: Settings) {
                 .build()
 
             val accumulator = BetaMessageAccumulator.create()
-            withContext(Dispatchers.IO) {
-                val response = client.beta().messages().createStreaming(params)
-                coroutineScope {
-                    val closer = launch {
-                        try {
-                            awaitCancellation()
-                        } finally {
-                            response.close()
-                        }
+            val channel = Channel<BetaRawMessageStreamEvent>(Channel.UNLIMITED)
+            val stream = client.async().beta().messages().createStreaming(params)
+            try {
+                stream.subscribe(object : AsyncStreamResponse.Handler<BetaRawMessageStreamEvent> {
+                    override fun onNext(value: BetaRawMessageStreamEvent) {
+                        channel.trySend(value)
                     }
-                    try {
-                        response.use { stream ->
-                            val events = stream.stream().iterator()
-                            while (events.hasNext()) {
-                                val event = events.next()
-                                accumulator.accumulate(event)
-                                val started = event.contentBlockStart().getOrNull()?.contentBlock()
-                                if (started?.isServerToolUse() == true) onEvent(Event.Searching)
-                                started?.fallback()?.getOrNull()?.let {
-                                    onEvent(Event.Notice("The first model declined; continuing on ${it.to().model()}."))
-                                }
-                                event.contentBlockDelta().getOrNull()?.delta()?.text()?.getOrNull()?.let {
-                                    text.append(it.text())
-                                    onEvent(Event.Text(it.text()))
-                                }
-                            }
-                        }
-                    } finally {
-                        closer.cancel()
+
+                    override fun onComplete(error: Optional<Throwable>) {
+                        val cause = error.getOrNull()?.let { if (it is CompletionException && it.cause != null) it.cause else it }
+                        channel.close(cause)
+                    }
+                })
+                for (event in channel) {
+                    accumulator.accumulate(event)
+                    val started = event.contentBlockStart().getOrNull()?.contentBlock()
+                    if (started?.isServerToolUse() == true) onEvent(Event.Searching)
+                    started?.fallback()?.getOrNull()?.let {
+                        onEvent(Event.Notice("The first model declined; continuing on ${it.to().model()}."))
+                    }
+                    event.contentBlockDelta().getOrNull()?.delta()?.text()?.getOrNull()?.let {
+                        text.append(it.text())
+                        onEvent(Event.Text(it.text()))
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } finally {
+                runCatching { stream.close() }
             }
             val message = accumulator.message()
+            // A web answer has to show where it came from, so the pages each passage cites are kept with it.
+            for (block in message.content()) {
+                for (citation in block.text().getOrNull()?.citations()?.getOrNull().orEmpty()) {
+                    val page = citation.webSearchResultLocation().getOrNull() ?: continue
+                    val url = page.url()
+                    if (!url.startsWith("https://") && !url.startsWith("http://")) continue
+                    sources.getOrPut(url) { SourceLink(page.title().getOrNull()?.takeIf { it.isNotBlank() } ?: url, url) }
+                }
+            }
             when (message.stopReason().getOrNull()) {
                 BetaStopReason.PAUSE_TURN -> {
                     messages += message.toParam()
@@ -123,14 +149,18 @@ class ClaudeService(private val settings: Settings) {
                 BetaStopReason.REFUSAL -> {
                     val why = message.stopDetails().getOrNull()?.explanation()?.getOrNull()
                     onEvent(Event.Notice("Claude declined to answer this one." + (why?.let { " $it" } ?: "")))
+                    return Reply("", complete = false, refused = true)
                 }
-                BetaStopReason.MAX_TOKENS -> onEvent(Event.Notice("The reply hit the length limit and may be cut short."))
+                BetaStopReason.MAX_TOKENS -> {
+                    onEvent(Event.Notice("The reply hit the length limit and may be cut short."))
+                    return Reply(text.toString(), complete = false, sources = sources.values.toList())
+                }
                 else -> Unit
             }
-            return text.toString()
+            return Reply(text.toString(), complete = true, sources = sources.values.toList())
         }
         onEvent(Event.Notice("The search took too long to finish; this answer may be incomplete."))
-        return text.toString()
+        return Reply(text.toString(), complete = false, sources = sources.values.toList())
     }
 
     /** A cheap round trip that proves the key works. */

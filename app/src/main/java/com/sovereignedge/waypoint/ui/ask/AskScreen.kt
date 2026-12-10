@@ -37,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sovereignedge.waypoint.GuideApp
@@ -168,6 +169,18 @@ private fun Bubble(message: ChatMessage) {
                 Text(message.text, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
             }
         }
-        message.text.isNotBlank() -> Markdown(message.text, Modifier.fillMaxWidth())
+        message.text.isNotBlank() -> Column(Modifier.fillMaxWidth()) {
+            Markdown(message.text, Modifier.fillMaxWidth())
+            if (message.sources.isNotEmpty()) {
+                val uriHandler = LocalUriHandler.current
+                Text("Sources", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                message.sources.forEach { source ->
+                    TextButton(
+                        onClick = { runCatching { uriHandler.openUri(source.url) } },
+                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+                    ) { Text(source.title, style = MaterialTheme.typography.bodySmall, maxLines = 2) }
+                }
+            }
+        }
     }
 }
