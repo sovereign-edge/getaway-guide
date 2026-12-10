@@ -1,0 +1,1 @@
+Fixes: Stop now cancels a Claude request straight away, a reply that was cut short no longer replaces a saved page, and web answers list their sources. Xbox sync no longer mistakes Vice City for this game. Map pins and regions can be opened from a list for screen readers. Walkthrough corrections, including a point-of-no-return warning in Chapter 4.

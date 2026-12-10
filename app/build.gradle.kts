@@ -15,8 +15,8 @@ android {
         applicationId = "com.sovereignedge.pocketguide"
         minSdk = 31
         targetSdk = 37
-        versionCode = 9
-        versionName = "0.2.6"
+        versionCode = 10
+        versionName = "0.2.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Xbox sync needs a Microsoft app registration (see the README). Without the property the feature is switched off.
