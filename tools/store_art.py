@@ -55,7 +55,11 @@ def font(size: int, bold=True):
             return ImageFont.truetype(path, size, index=4 if path.endswith("Futura.ttc") and bold else 0)
         except OSError:
             continue
-    return ImageFont.load_default()
+    # No macOS fonts here. Pillow's built-in font scales from 10.1 on, so the heading and captions keep their sizes.
+    try:
+        return ImageFont.load_default(size)
+    except TypeError:  # an older Pillow only has the fixed-size bitmap font
+        return ImageFont.load_default()
 
 
 def feature(shot: str | None) -> Image.Image:

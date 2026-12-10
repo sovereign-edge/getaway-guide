@@ -29,7 +29,8 @@ def main() -> None:
             if not body or str(row.get("confidence", "")).lower() == "low":
                 skipped.append((mission["title"], row.get("note") or "no confirmed walkthrough"))
                 continue
-            start = mission["body"].strip() if mission["body"].startswith("**Where it starts") else ""
+            # Only the first paragraph is the start line; anything below it is a walkthrough merged on an earlier run.
+            start = mission["body"].split("\n\n", 1)[0].strip() if mission["body"].startswith("**Where it starts") else ""
             mission["body"] = (start + "\n\n" if start else "") + body
             mission["sources"] = list(dict.fromkeys([s for s in row.get("sources", []) if isinstance(s, str)][:3] + mission.get("sources", [])[:1]))
             # The page is only as sure as its walkthrough.

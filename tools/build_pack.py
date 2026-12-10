@@ -8,7 +8,10 @@ Input: one or more JSON files, each an array of rows with the keys
   tools/build_pack.py VERSION content/missions.json content/explore.json content/reference.json
 
 Build advice in content/builds/*.json ({"kind", "title", "build"}) is attached the same way.
-Mini-maps in content/maps/*.json ({"kind", "title", "map"}) are attached to the row with the same kind and title.
+Site maps are attached the same way from content/sites/*.json. A site row is {"kind", "title", "site", "x", "y",
+"span", "points", ...} with optional labels, areas, legend and note (see content/sites/README.md). It is attached only
+when it has points and content/sites/shapes.json holds the outlines traced for its x, y and span, so run
+tools/site_map.py --all after adding or moving a site. The older box sketches in content/maps/*.json are not shipped.
 
 Rules applied here so they are applied the same way every time:
   - rows marked low confidence are left out;

@@ -87,6 +87,11 @@ def problems(entry: dict, steps: int) -> list:
         if len(p.get("label", "")) > 14:
             out.append(f"point label too long: {p.get('label')!r}")
     if site:
+        # Checked before everything is sorted below, which would hide stops listed out of route order. A stop the route
+        # comes back to carries both steps ("steps": [2, 6]), so stops are ordered by the first step each one has.
+        stops = [p.get("steps", []) for p in points]
+        if any(s != sorted(s) for s in stops) or [s[0] for s in stops if s] != sorted(s[0] for s in stops if s):
+            out.append(f"stops on the site are not in route order: {stops}")
         seen = sorted(seen + m.get("off", []))
         if not points:
             out.append("no step happens on the site")

@@ -36,7 +36,10 @@ def fetch(x: float, y: float, span: float) -> np.ndarray:
     w, h = int(round(span)), int(round(span * H / W))
     fw, fh = max(w + 160, 480), max(h + 160, 400)
     CACHE.mkdir(parents=True, exist_ok=True)
-    path = CACHE / f"{x:.0f}_{y:.0f}_{fw}x{fh}.jpg"
+    # Named after the centre as it is asked for below (one decimal), so two centres within a metre of each other never
+    # share a picture. A whole-metre centre keeps its name without the ".0", so pictures already cached stay in use.
+    cx, cy = (f"{v:.1f}".removesuffix(".0") for v in (x, y))
+    path = CACHE / f"{cx}_{cy}_{fw}x{fh}.jpg"
     if not path.exists():
         url = f"https://api.gtadb.org/staticmap?gta=6&x={x:.1f}&y={y:.1f}&w={fw}&h={fh}&scale=1"
         with urllib.request.urlopen(url, timeout=60) as response:

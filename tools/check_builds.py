@@ -53,9 +53,11 @@ def main() -> int:
                 if not isinstance(text, str) or not text.strip() or len(text) > 240:
                     out.append(f"{name}: empty or over 240 characters")
                 elif key in known:
-                    for step in re.findall(r"\bstep (\d+)", text.lower()):
-                        if not 1 <= int(step) <= known[key]:
-                            out.append(f"{name}: mentions step {step}, walkthrough has {known[key]}")
+                    # "steps 2, 3 and 9" or "steps 2 to 9" names several steps: every number in the list is checked.
+                    for plural, listed in re.findall(r"\bstep(s?) (\d+(?:(?:\s*[,–-]\s*|\s*,?\s+(?:and|or|to|through)\s+)\d+)*)", text.lower()):
+                        for step in re.findall(r"\d+", listed)[:None if plural else 1]:
+                            if not 1 <= int(step) <= known[key]:
+                                out.append(f"{name}: mentions step {step}, walkthrough has {known[key]}")
             if out:
                 failed += 1
                 print(f"FAIL {entry.get('title')}:")
