@@ -147,7 +147,10 @@ class XboxLive(private val clientId: String) {
             if (wanted.isEmpty()) return null
             val titles = history.optJSONArray("titles") ?: return null
             return (0 until titles.length()).mapNotNull { titles.optJSONObject(it) }
-                .firstOrNull { normalizeTitle(it.optString("name")) in wanted }?.optString("titleId")?.takeIf { it.isNotEmpty() }
+                .firstOrNull { entry ->
+                    val normalized = normalizeTitle(entry.optString("name"))
+                    wanted.any { alias -> normalized == alias || normalized.startsWith("$alias ") }
+                }?.optString("titleId")?.takeIf { it.isNotEmpty() }
         }
 
         fun titleId(history: JSONObject, name: String): String? = titleId(history, listOf(name))

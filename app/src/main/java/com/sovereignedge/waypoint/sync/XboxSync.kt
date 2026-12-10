@@ -132,7 +132,6 @@ class XboxSync(
             "Grand Theft Auto 6",
             "GTA VI",
             "GTA 6",
-            "Grand Theft Auto VI (Xbox Series X|S)",
         )
     }
 }
