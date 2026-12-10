@@ -34,10 +34,9 @@
   "confidence": "high",
   "sources": [
    "https://www.gtabase.com/gta-6/strangers/bumper-to-bumper",
-   "https://www.powerpyx.com/?p=369814",
-   "https://www.theclick.gg/?p=119777"
+   "https://www.theclick.gg/gta-6-bumper-to-bumper-walkthrough/"
   ],
-  "note": "PowerPyx and The Click were only readable as search snippets; their objective list matches GTABase."
+  "note": "The Click was only readable as a search snippet; its objective list matches GTABase."
  },
  {
   "title": "Brother to Brother",
@@ -45,9 +44,10 @@
   "confidence": "high",
   "sources": [
    "https://www.gtabase.com/gta-6/strangers/brother-to-brother",
-   "https://www.theclick.gg/?p=119784"
+   "https://www.powerpyx.com/gta-6-brother-to-brother-back-up-yago-walkthrough/",
+   "https://www.theclick.gg/gta-6-brother-to-brother-walkthrough/"
   ],
-  "note": "The Click was only readable as a search snippet; it agrees on the steps and the final choice, while PowerPyx's snippet does not mention the choice."
+  "note": "PowerPyx and The Click were only readable as search snippets; The Click agrees on the steps and the final choice, while PowerPyx's snippet does not mention the choice."
  },
  {
   "title": "Mall Rats",
@@ -56,7 +56,7 @@
   "sources": [
    "https://www.gtabase.com/gta-6/strangers/mall-rats",
    "https://www.powerpyx.com/?p=372109",
-   "https://www.theclick.gg/?p=119772"
+   "https://www.theclick.gg/gta-6-mall-rats-walkthrough/"
   ],
   "note": "Second-source corroboration is from search snippets only; the safe code is reported as variable."
  },
@@ -78,7 +78,7 @@
   "sources": [
    "https://www.gtabase.com/gta-6/strangers/hometown-heroes",
    "https://www.powerpyx.com/?p=372111",
-   "https://www.theclick.gg/?p=119763"
+   "https://www.theclick.gg/gta-6-hometown-heroes-walkthrough/"
   ],
   "note": "Second-source corroboration is from search snippets only; they agree on the raceway, safe, escort and factory sequence and the $10,000 payout."
  }

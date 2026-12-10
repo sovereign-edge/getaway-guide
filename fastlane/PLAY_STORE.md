@@ -23,14 +23,29 @@ and fastlane `supply` read). This file covers the forms Play Console asks for th
 
 ## Data safety
 
-Answers below match PRIVACY.md and the code as of 0.2.0.
+Answers below match PRIVACY.md and the code.
 
-- Does the app collect or share any of the required user data types? **No.** The developer receives nothing.
-  Requests to Anthropic (the user's own API key) and Microsoft (Xbox sync) go straight from the phone to those
-  services at the user's request, which Play treats as not collected by the developer; neither is used for
-  advertising, analytics or anything beyond answering the request.
+- Does the app collect or share any of the required user data types? **Yes — optional collection only** (nothing is
+  received by Sovereign Edge Inc., and there is no analytics, advertising or tracking). Under Google Play's Data safety
+  policy, transmitting user-entered data off the device to a third-party API still counts as **collection** even when
+  the developer receives nothing:
+  - **Claude API key (optional):** when the user supplies their own key and uses built-in chat or AI drafts, their
+    questions and the guide/playthrough context are sent to Anthropic. Declare the applicable data types (such as
+    **Messages / Other in-app messages** or **App activity / Other user-generated content**, per Play Console's prompts)
+    as **collected**, **optional** (user-chosen), used only for **App functionality**, and not used for ads or
+    analytics. Assess **sharing** separately under Google Play's user-initiated transfer exception.
+  - **Xbox sync (optional, only if built with `getawayguide.xboxClientId`):** when the user signs in with Microsoft to
+    read their unlocked achievements, declare any applicable account/app-activity data as optional collection for **App
+    functionality** if enabled in the Play build.
 - Is all data encrypted in transit? **Yes** (HTTPS only; cleartext is blocked).
-- Can users request deletion? **Yes**: Settings > Erase all guide data, or uninstall. Nothing is held off the phone.
+- Can users request deletion? **Distinguish device storage from Android cloud backups:**
+  - `Settings > Erase all guide data`, or uninstalling the app, deletes data stored on the device.
+  - Because playthroughs, ticks, notes and pins are included in Android Auto Backup (settings and the API key are
+    excluded; see `PRIVACY.md` and `changelogs/3.txt`), erasing data on the device or uninstalling does **not**
+    immediately remove copies stored in the user's own Google Drive / Android Backup. Users can delete those backups in
+    their Android/Google account backup settings.
+  - Sovereign Edge Inc. holds no user data on developer servers; any requests sent via the user's own Claude API key
+    are governed by Anthropic's retention and deletion terms.
 
 ## Content rating (IARC questionnaire)
 
