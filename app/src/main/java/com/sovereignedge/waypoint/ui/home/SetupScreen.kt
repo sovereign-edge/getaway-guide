@@ -70,7 +70,9 @@ private const val STEPS = 5
 fun SetupScreen(app: GuideApp, playthroughId: Long, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var step by rememberSaveable { mutableIntStateOf(0) }
-    var loaded by remember { mutableStateOf<Playthrough?>(null) }
+    val isNew = playthroughId == 0L
+    var loaded by remember(playthroughId) { mutableStateOf<Playthrough?>(null) }
+    var loadDone by remember(playthroughId) { mutableStateOf(isNew) }
     var name by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
     var setup by rememberSaveable(stateSaver = Saver<Setup, String>(save = { it.toJson() }, restore = { Setup.parse(it) })) { mutableStateOf(Setup()) }
@@ -80,19 +82,24 @@ fun SetupScreen(app: GuideApp, playthroughId: Long, onDone: () -> Unit) {
     // Whether the player has touched goals or suggestions themselves; until then they follow the chosen styles.
     var goalsTouched by rememberSaveable { mutableStateOf(playthroughId != 0L) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val isNew = playthroughId == 0L
 
     LaunchedEffect(playthroughId) {
-        if (!isNew) withContext(Dispatchers.IO) { app.repo.playthroughNow(playthroughId) }?.let {
-            loaded = it
-            if (!filledIn) {
-                name = it.name
-                notes = it.notes
-                setup = it.setup
+        if (!isNew) {
+            loadDone = false
+            val existing = withContext(Dispatchers.IO) { app.repo.playthroughNow(playthroughId) }
+            loaded = existing
+            if (existing != null && !filledIn) {
+                name = existing.name
+                notes = existing.notes
+                setup = existing.setup
                 filledIn = true
             }
+            loadDone = true
         }
     }
+    val target = loaded?.takeIf { it.id == playthroughId }
+    val loadingEdit = !isNew && !loadDone
+    val missingEdit = !isNew && loadDone && target == null
     val leave: () -> Unit = { if (step > 0) step-- else onDone() }
     BackHandler(onBack = leave)
 
@@ -108,7 +115,11 @@ fun SetupScreen(app: GuideApp, playthroughId: Long, onDone: () -> Unit) {
             SunsetBar((step + 1f) / STEPS)
             Spacer(Modifier.height(18.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                when (step) {
+                if (missingEdit) {
+                    Heading("Playthrough not found", "This playthrough could not be loaded. It may have been deleted.")
+                } else if (loadingEdit && !filledIn) {
+                    Heading("Loading playthrough…", "Reading your saved settings.")
+                } else when (step) {
                     0 -> {
                         Heading("How do you want to play?", "Pick as many as fit. This sets sensible defaults for the next steps, which you can still change.")
                         OutlinedTextField(name, { name = it }, label = { Text("Name this run") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -217,29 +228,60 @@ fun SetupScreen(app: GuideApp, playthroughId: Long, onDone: () -> Unit) {
                         if (!isNew) {
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(notes, { notes = it }, label = { Text("Where you are right now (optional)") }, modifier = Modifier.fillMaxWidth())
-                            TextButton(onClick = { confirmDelete = true }) { Text("Delete this playthrough", color = MaterialTheme.colorScheme.error) }
+                            if (loadingEdit) {
+                                Text(
+                                    "Loading saved playthrough…",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            } else if (target != null) {
+                                TextButton(onClick = { confirmDelete = true }) { Text("Delete this playthrough", color = MaterialTheme.colorScheme.error) }
+                            }
                         }
                     }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (step > 0) OutlinedButton(onClick = { step-- }, modifier = Modifier.weight(1f).height(52.dp)) { Text("Back") }
-                Button(
-                    enabled = !saving && (step > 0 || name.isNotBlank()),
-                    modifier = Modifier.weight(2f).height(52.dp),
-                    onClick = {
-                        if (step < STEPS - 1) step++ else if (!saving) scope.launch {
-                            saving = true
-                            val saved = (loaded ?: Playthrough(0, "", "", "", "", 0)).copy(
-                                name = name, style = setup.styleLine(), build = setup.buildLine(), notes = notes, setup = setup,
-                            )
-                            val id = app.repo.savePlaythrough(saved)
-                            // A new playthrough becomes the one being played.
-                            if (isNew) app.settings.setActivePlaythrough(id)
-                            onDone()
-                        }
-                    },
-                ) { Text(if (step < STEPS - 1) "Next" else if (isNew) "Start playthrough" else "Save") }
+                if (missingEdit) {
+                    Button(onClick = onDone, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Close") }
+                } else {
+                    if (step > 0) OutlinedButton(onClick = { step-- }, modifier = Modifier.weight(1f).height(52.dp)) { Text("Back") }
+                    val onFinalStep = step >= STEPS - 1
+                    val canProceed = !saving && !loadingEdit && if (onFinalStep) (isNew || target != null) else (step > 0 || name.isNotBlank())
+                    Button(
+                        enabled = canProceed,
+                        modifier = Modifier.weight(2f).height(52.dp),
+                        onClick = {
+                            if (step < STEPS - 1) step++ else if (!saving) {
+                                val base = if (isNew) Playthrough(0, "", "", "", "", 0) else target ?: return@Button
+                                scope.launch {
+                                    saving = true
+                                    try {
+                                        val saved = base.copy(
+                                            name = name, style = setup.styleLine(), build = setup.buildLine(), notes = notes, setup = setup,
+                                        )
+                                        val id = app.repo.savePlaythrough(saved)
+                                        // A new playthrough becomes the one being played.
+                                        if (isNew) app.settings.setActivePlaythrough(id)
+                                        onDone()
+                                    } finally {
+                                        saving = false
+                                    }
+                                }
+                            }
+                        },
+                    ) {
+                        Text(
+                            when {
+                                step < STEPS - 1 -> if (loadingEdit && !filledIn) "Loading…" else "Next"
+                                isNew -> "Start playthrough"
+                                loadingEdit -> "Loading…"
+                                else -> "Save"
+                            },
+                        )
+                    }
+                }
             }
         }
     }

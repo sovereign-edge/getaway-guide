@@ -70,6 +70,38 @@ class CatchupTest {
         assertEquals(listOf("A"), XboxLive.unlockedNames(page))
     }
 
+    @Test fun viceCityDoesNotMatchGtaVi() {
+        val viceCityOnly = JSONObject(
+            """{"titles": [
+                {"titleId": "10", "name": "Grand Theft Auto Vice City"},
+                {"titleId": "11", "name": "Grand Theft Auto: Vice City - The Definitive Edition"}
+            ]}""",
+        )
+        assertNull(XboxLive.titleId(viceCityOnly, XboxSync.GAME_ALIASES))
+
+        val both = JSONObject(
+            """{"titles": [
+                {"titleId": "10", "name": "Grand Theft Auto Vice City"},
+                {"titleId": "42", "name": "Grand Theft Auto VI™"}
+            ]}""",
+        )
+        assertEquals("42", XboxLive.titleId(both, XboxSync.GAME_ALIASES))
+
+        val alias = JSONObject("""{"titles": [{"titleId": "99", "name": "Grand Theft Auto: 6"}]}""")
+        assertEquals("99", XboxLive.titleId(alias, XboxSync.GAME_ALIASES))
+
+        val edition = JSONObject(
+            """{"titles": [
+                {"titleId": "10", "name": "Grand Theft Auto Vice City"},
+                {"titleId": "77", "name": "Grand Theft Auto VI - Standard Edition"}
+            ]}""",
+        )
+        assertEquals("77", XboxLive.titleId(edition, XboxSync.GAME_ALIASES))
+
+        val consoleTag = JSONObject("""{"titles": [{"titleId": "88", "name": "Grand Theft Auto VI (Xbox Series X|S)"}]}""")
+        assertEquals("88", XboxLive.titleId(consoleTag, XboxSync.GAME_ALIASES))
+    }
+
     @Test fun signInRefusalsAreExplained() {
         assertTrue(XboxLive.describe("Xbox sign-in", 401, """{"XErr": 2148916233}""").contains("no Xbox profile"))
         assertTrue(XboxLive.describe("Xbox sign-in", 401, """{"XErr": 2148916238}""").contains("child account"))
