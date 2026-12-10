@@ -1007,7 +1007,7 @@
   "category": "Chapter 3: Tits Ass Drug Money",
   "title": "Hidden Charges",
   "summary": "Jason and Lucia set up explosives ahead of the heist.",
-  "body": "**Objectives**\n1. Once Company Property and Cooties are done, take Karim's call and head to Stockyard's planning room (on the map it's labelled \"Prepping the Explosives\").\n2. Take the loaded van downtown and leave it in the alley's marked garage.\n3. East tower: go into the western building (the one with the helipad), take the elevator up to the roof, then climb onto the helipad, walk over the walkway and go up to the tower.\n4. South tower: change characters, pass the pool on foot to reach the elevator, go to the roof and climb the ladder.\n5. West tower: carry a bag to the construction site on the north side, ride the elevator inside on the left, walk around the grey tower and climb the ladder up to the box.\n6. A box on the rooftop contains a parachute; take one, jump, and leave the area where police are searching.\n\n**Where players get stuck**: Construction site workers report you right away, so be quick. Dividing the towers between Jason and Lucia means fewer trips back to the van.\n\n**Missable**: Three charges is the most you can carry, and each cargo box lost in Company Property takes one away. A charge is lost for good if you are killed or busted while holding it. Every charge you plant gives extra time in the chapter's heist.",
+  "body": "**Objectives**\n1. Once Company Property and Cooties are done, take Karim's call and head to Stockyard's planning room (on the map it's labelled \"Prepping the Explosives\").\n2. Take the loaded van downtown and leave it in the alley's marked garage. You only visit as many towers as you have charges (up to three, depending on how much cargo survived Company Property); once no charges remain, skip the remaining towers and move to step 6.\n3. East tower (if you have a charge): go into the western building (the one with the helipad), take the elevator up to the roof, then climb onto the helipad, walk over the walkway and go up to the tower.\n4. South tower (if you have a charge): change characters, pass the pool on foot to reach the elevator, go to the roof and climb the ladder.\n5. West tower (if you have a third charge): carry a bag to the construction site on the north side, ride the elevator inside on the left, walk around the grey tower and climb the ladder up to the box.\n6. Once every available charge is planted, grab a parachute from the rooftop box (if up on a roof), jump, and leave the area where police are searching.\n\n**Where players get stuck**: Construction site workers report you right away, so be quick. Dividing the towers between Jason and Lucia means fewer trips back to the van.\n\n**Missable**: Three charges is the most you can carry, and each cargo box lost in Company Property takes one away. A charge is lost for good if you are killed or busted while holding it. Every charge you plant gives extra time in the chapter's heist.",
   "confidence": "high",
   "sources": [
    "https://www.gtabase.com/gta-6/missions/hidden-charges",
@@ -1597,8 +1597,7 @@
   "confidence": "medium",
   "sources": [
    "https://www.gtabase.com/gta-6/strangers/bumper-to-bumper",
-   "https://www.powerpyx.com/?p=369814",
-   "https://www.theclick.gg/?p=119777",
+   "https://www.theclick.gg/gta-6-bumper-to-bumper-walkthrough/",
    "https://www.gtabase.com/side-missions/gta-6/strangers/"
   ]
  },
@@ -1612,7 +1611,8 @@
   "confidence": "medium",
   "sources": [
    "https://www.gtabase.com/gta-6/strangers/brother-to-brother",
-   "https://www.theclick.gg/?p=119784",
+   "https://www.powerpyx.com/gta-6-brother-to-brother-back-up-yago-walkthrough/",
+   "https://www.theclick.gg/gta-6-brother-to-brother-walkthrough/",
    "https://www.gtabase.com/side-missions/gta-6/strangers/"
   ]
  },
@@ -1627,7 +1627,7 @@
   "sources": [
    "https://www.gtabase.com/gta-6/strangers/mall-rats",
    "https://www.powerpyx.com/?p=372109",
-   "https://www.theclick.gg/?p=119772",
+   "https://www.theclick.gg/gta-6-mall-rats-walkthrough/",
    "https://www.gtabase.com/side-missions/gta-6/strangers/"
   ]
  },
@@ -1657,7 +1657,7 @@
   "sources": [
    "https://www.gtabase.com/gta-6/strangers/hometown-heroes",
    "https://www.powerpyx.com/?p=372111",
-   "https://www.theclick.gg/?p=119763",
+   "https://www.theclick.gg/gta-6-hometown-heroes-walkthrough/",
    "https://www.gtabase.com/side-missions/gta-6/strangers/"
   ]
  },
