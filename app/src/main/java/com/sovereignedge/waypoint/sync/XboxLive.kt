@@ -57,13 +57,16 @@ class XboxLive(private val clientId: String) {
         session(xsts) ?: throw Failure("Xbox sign-in returned no profile. Does this Microsoft account have an Xbox profile?")
     }
 
-    /** The titleId of the first game in the player's history whose name contains [name], or null if they have not played it. */
-    suspend fun findTitle(session: Session, name: String): String? = withContext(Dispatchers.IO) {
+    /** The titleId of the first game in the player's history whose normalized name matches one of [names], or null if they have not played it. */
+    suspend fun findTitle(session: Session, names: Collection<String>): String? = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url("https://titlehub.xboxlive.com/users/xuid(${session.xuid})/titles/titlehistory/decoration/achievement?maxItems=2000")
             .header("Authorization", session.header).header("x-xbl-contract-version", "2").header("Accept-Language", "en-US").build()
-        titleId(call(request, "Xbox game list"), name)
+        titleId(call(request, "Xbox game list"), names)
     }
+
+    /** Convenience overload for a single exact game title. */
+    suspend fun findTitle(session: Session, name: String): String? = findTitle(session, listOf(name))
 
     /** Names of the achievements the player has unlocked in one game. */
     suspend fun unlocked(session: Session, titleId: String): List<String> = withContext(Dispatchers.IO) {
@@ -131,11 +134,23 @@ class XboxLive(private val clientId: String) {
             return Session("XBL3.0 x=$hash;$token", xuid, claims.optString("gtg"))
         }
 
-        fun titleId(history: JSONObject, name: String): String? {
+        fun normalizeTitle(raw: String): String = raw
+            .replace("™", "")
+            .replace("®", "")
+            .replace("©", "")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+            .lowercase(java.util.Locale.ROOT)
+
+        fun titleId(history: JSONObject, names: Collection<String>): String? {
+            val wanted = names.map(::normalizeTitle).filter { it.isNotEmpty() }.toSet()
+            if (wanted.isEmpty()) return null
             val titles = history.optJSONArray("titles") ?: return null
             return (0 until titles.length()).mapNotNull { titles.optJSONObject(it) }
-                .firstOrNull { it.optString("name").contains(name, ignoreCase = true) }?.optString("titleId")?.takeIf { it.isNotEmpty() }
+                .firstOrNull { normalizeTitle(it.optString("name")) in wanted }?.optString("titleId")?.takeIf { it.isNotEmpty() }
         }
+
+        fun titleId(history: JSONObject, name: String): String? = titleId(history, listOf(name))
 
         fun unlockedNames(page: JSONObject): List<String> {
             val list = page.optJSONArray("achievements") ?: return emptyList()

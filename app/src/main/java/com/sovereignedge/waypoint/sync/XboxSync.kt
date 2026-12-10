@@ -85,7 +85,7 @@ class XboxSync(
             _state.value = State.Working("Signing in to Xbox…")
             val session = live.signIn(code, verifier)
             _state.value = State.Working("Looking for $GAME…")
-            val title = live.findTitle(session, GAME)
+            val title = live.findTitle(session, GAME_ALIASES)
             if (title == null) {
                 _state.value = State.Failed("${session.gamertag.ifBlank { "This account" }} has no $GAME in its Xbox history. Is this the account you play on?")
                 return
@@ -124,8 +124,15 @@ class XboxSync(
         _state.value = State.Idle
     }
 
-    private companion object {
+    internal companion object {
         const val PENDING = "xbox_pending"
         const val GAME = "Grand Theft Auto VI"
+        val GAME_ALIASES = listOf(
+            GAME,
+            "Grand Theft Auto 6",
+            "GTA VI",
+            "GTA 6",
+            "Grand Theft Auto VI (Xbox Series X|S)",
+        )
     }
 }

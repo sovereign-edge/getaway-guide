@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
@@ -21,8 +22,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
@@ -30,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -57,6 +61,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -123,6 +132,7 @@ fun MapScreen(app: GuideApp, onBack: () -> Unit) {
     var canvas by remember { mutableStateOf(IntSize.Zero) }
     var hidden by remember { mutableStateOf(emptySet<String>()) }
     var editing by remember { mutableStateOf<Marker?>(null) }
+    var showPinList by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
@@ -165,6 +175,9 @@ fun MapScreen(app: GuideApp, onBack: () -> Unit) {
                     }
                 },
                 actions = {
+                    if (markers.isNotEmpty()) {
+                        TextButton(onClick = { showPinList = true }) { Text("Pins (${visible.size})") }
+                    }
                     AppIconButton(R.drawable.ic_center, "Reset view") { scale = 1f; offset = Offset.Zero }
                     AppIconButton(R.drawable.ic_image, "Import map picture") {
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -179,6 +192,15 @@ fun MapScreen(app: GuideApp, onBack: () -> Unit) {
         Box(Modifier.padding(padding).fillMaxSize()) {
             Canvas(
                 Modifier.fillMaxSize().clipToBounds().onSizeChanged { canvas = it }
+                    .semantics {
+                        contentDescription = if (visible.isEmpty()) "Map with no visible pins" else "Map with ${visible.size} visible pins"
+                        customActions = visible.map { marker ->
+                            CustomAccessibilityAction(pinActionLabel(marker)) {
+                                editing = marker
+                                true
+                            }
+                        }
+                    }
                     .pointerInput(Unit) {
                         detectTransformGestures { centroid, pan, zoom, _ ->
                             val next = (scale * zoom).coerceIn(1f, MAX_SCALE)
@@ -273,6 +295,52 @@ fun MapScreen(app: GuideApp, onBack: () -> Unit) {
         }
     }
 
+    if (showPinList) {
+        ModalBottomSheet(onDismissRequest = { showPinList = false }) {
+            Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
+                Text("VISIBLE PINS", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 24.dp))
+                Text(
+                    if (visible.isEmpty()) "All pin categories are currently hidden." else "Select a pin to view or edit it.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                visible.forEach { marker ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { showPinList = false; editing = marker }.padding(horizontal = 24.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                marker.title.ifBlank { "Untitled pin" },
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val subtitle = listOfNotNull(
+                                marker.category.takeIf { it.isNotBlank() },
+                                "Done".takeIf { marker.done },
+                            ).joinToString(" · ")
+                            if (subtitle.isNotBlank()) {
+                                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (marker.note.isNotBlank()) {
+                                Text(
+                                    marker.note,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     editing?.let { marker ->
         MarkerDialog(
             marker = marker,
@@ -347,34 +415,59 @@ private fun MarkerDialog(
     )
 }
 
+private fun pinActionLabel(marker: Marker): String {
+    val title = marker.title.ifBlank { "Untitled pin" }
+    val details = listOfNotNull(
+        marker.category.takeIf { it.isNotBlank() },
+        "done".takeIf { marker.done },
+    ).joinToString(", ")
+    return if (details.isEmpty()) "Edit pin $title" else "Edit pin $title ($details)"
+}
+
 /** Copies the chosen picture into app storage, scaled down so its longer side is at most [MAX_IMAGE_SIDE] pixels. */
-internal fun importMap(context: Context, uri: Uri, target: File): Boolean = runCatching {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, bounds) }
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_IMAGE_SIDE) sample *= 2
-    val bitmap = context.contentResolver.openInputStream(uri)!!.use {
-        BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-    } ?: return false
-    // Photos carry their rotation as a tag rather than in the pixels; apply it, or a phone photo of a map lands sideways.
-    val orientation = context.contentResolver.openInputStream(uri)!!.use {
-        ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-    }
-    val turn = Matrix().apply {
-        when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> postRotate(90f)
-            ExifInterface.ORIENTATION_ROTATE_180 -> postRotate(180f)
-            ExifInterface.ORIENTATION_ROTATE_270 -> postRotate(270f)
-            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> postScale(-1f, 1f)
-            ExifInterface.ORIENTATION_FLIP_VERTICAL -> postScale(1f, -1f)
-            ExifInterface.ORIENTATION_TRANSPOSE -> { postRotate(90f); postScale(-1f, 1f) }
-            ExifInterface.ORIENTATION_TRANSVERSE -> { postRotate(270f); postScale(-1f, 1f) }
-        }
-    }
-    val upright = if (turn.isIdentity) bitmap else Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, turn, true)
+internal fun importMap(context: Context, uri: Uri, target: File): Boolean {
     val temp = File(target.parentFile, target.name + ".tmp")
-    temp.outputStream().use { upright.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-    if (upright !== bitmap) upright.recycle()
-    bitmap.recycle()
-    temp.renameTo(target)
-}.getOrDefault(false)
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_IMAGE_SIDE) sample *= 2
+        val bitmap = context.contentResolver.openInputStream(uri)!!.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        } ?: return false
+        // Photos carry their rotation as a tag rather than in the pixels; apply it, or a phone photo of a map lands sideways.
+        val orientation = context.contentResolver.openInputStream(uri)!!.use {
+            ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }
+        val turn = Matrix().apply {
+            when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> postRotate(90f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> postRotate(180f)
+                ExifInterface.ORIENTATION_ROTATE_270 -> postRotate(270f)
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> postScale(-1f, 1f)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> postScale(1f, -1f)
+                ExifInterface.ORIENTATION_TRANSPOSE -> { postRotate(90f); postScale(-1f, 1f) }
+                ExifInterface.ORIENTATION_TRANSVERSE -> { postRotate(270f); postScale(-1f, 1f) }
+            }
+        }
+        val upright = if (turn.isIdentity) bitmap else Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, turn, true)
+        val compressed = try {
+            temp.outputStream().use { upright.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        } finally {
+            if (upright !== bitmap) upright.recycle()
+            bitmap.recycle()
+        }
+        if (!compressed) {
+            temp.delete()
+            return false
+        }
+        if (!temp.renameTo(target)) {
+            temp.delete()
+            return false
+        }
+        true
+    }.getOrElse {
+        temp.delete()
+        false
+    }
+}

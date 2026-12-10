@@ -79,6 +79,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -173,6 +177,7 @@ fun HomeScreen(
     val open = Regions.all.firstOrNull { it.name == openName }
     var hidden by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var pinSheet by remember { mutableStateOf<String?>(null) }
+    var showOpenPins by remember { mutableStateOf(false) }
     var topicsFor by remember { mutableStateOf<Region?>(null) }
     BackHandler(enabled = open != null) { openName = null }
 
@@ -201,6 +206,9 @@ fun HomeScreen(
         val region = open ?: return@remember emptyList<Kind>()
         val here = placed.filter { entry -> Places.locate(entry)?.let { Regions.at(it.x, it.y) == region } ?: (entry.region == region.name) }.map { it.kind }.toSet()
         Kind.REGIONAL.filter { it in here }
+    }
+    val openPins = remember(open, pins) {
+        if (open == null) emptyList() else pins.filter { it.region == open }.sortedWith(compareBy<Pin>({ it.place == null }, { it.place?.name ?: "" }))
     }
     val standing = remember(placed, active) { Companion.standing(placed, active?.setup ?: Setup()) }
     val picture = image
@@ -263,7 +271,20 @@ fun HomeScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.align(Alignment.End).padding(end = 16.dp, bottom = 8.dp),
             )
-            if (open != null) {
+            if (picture != null) {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Regions.all.forEach { region ->
+                        val rows = placed.filter { it.region == region.name }
+                        val count = if (rows.isEmpty()) "" else " ${rows.count { it.done }}/${rows.size}"
+                        FilterChip(
+                            selected = false,
+                            onClick = { topicsFor = region },
+                            label = { Text("${region.name}$count") },
+                            colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)),
+                        )
+                    }
+                }
+            } else if (open != null) {
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     kindsHere.forEach { kind ->
                         val on = kind.name !in hidden
@@ -280,6 +301,14 @@ fun HomeScreen(
                             ),
                         )
                     }
+                    if (openPins.isNotEmpty()) {
+                        FilterChip(
+                            selected = false,
+                            onClick = { showOpenPins = true },
+                            label = { Text("Pins (${openPins.size})") },
+                            colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)),
+                        )
+                    }
                     FilterChip(
                         selected = false,
                         onClick = { topicsFor = open },
@@ -287,13 +316,27 @@ fun HomeScreen(
                         colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)),
                     )
                 }
-            } else if (picture == null) {
-                Text(
-                    "Tap a region to open it  ·  pinch to zoom",
-                    style = MaterialTheme.typography.labelMedium.copy(shadow = Shadow(Color(0xCC0B1E2A), Offset(0f, 1f), 6f)),
-                    color = Color.White,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
+            } else {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Regions.all.forEach { region ->
+                        val rows = placed.filter { it.region == region.name }
+                        val count = if (rows.isEmpty()) "" else " ${rows.count { it.done }}/${rows.size}"
+                        FilterChip(
+                            selected = false,
+                            onClick = { openName = region.name },
+                            label = { Text("${region.name}$count") },
+                            colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)),
+                        )
+                    }
+                    if (acrossLeonida.isNotEmpty()) {
+                        FilterChip(
+                            selected = false,
+                            onClick = { pinSheet = ACROSS_KEY },
+                            label = { Text("Across Leonida (${acrossLeonida.size})") },
+                            colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)),
+                        )
+                    }
+                }
             }
         }
     }
@@ -363,6 +406,38 @@ fun HomeScreen(
                                 Text(entry.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showOpenPins && open != null) {
+        ModalBottomSheet(onDismissRequest = { showOpenPins = false }) {
+            Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
+                Text("${open.name.uppercase()} PINS", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 24.dp))
+                Text(
+                    "Choose a pin to inspect the entries located there.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                openPins.forEach { pin ->
+                    val title = pin.place?.name ?: "Around ${pin.region.name}"
+                    Row(
+                        Modifier.fillMaxWidth().bouncyClickable { showOpenPins = false; pinSheet = pin.key }.padding(horizontal = 24.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(title, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "${pin.entries.count { it.done }}/${pin.entries.size} done",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        AppIcon(R.drawable.ic_chevron, null, Modifier.padding(start = 8.dp).size(20.dp))
                     }
                 }
             }
@@ -479,6 +554,43 @@ private fun DrawnMap(
 
     Canvas(
         modifier
+            .semantics {
+                contentDescription = if (open != null) {
+                    "${open.name} map with ${shown.size} pins"
+                } else {
+                    "Leonida map with ${Regions.all.size} regions"
+                }
+                customActions = buildList {
+                    if (open == null) {
+                        Regions.all.forEach { region ->
+                            val rows = placed.filter { it.region == region.name }
+                            val count = if (rows.isEmpty()) "" else ", ${rows.count { it.done }} of ${rows.size} done"
+                            add(CustomAccessibilityAction("Open ${region.name}$count") {
+                                openRegion(region)
+                                true
+                            })
+                        }
+                        if (across.isNotEmpty()) {
+                            add(CustomAccessibilityAction("Open Across Leonida, ${across.size} entries") {
+                                openAcross()
+                                true
+                            })
+                        }
+                    } else {
+                        add(CustomAccessibilityAction("Back to the whole map") {
+                            openRegion(null)
+                            true
+                        })
+                    }
+                    shown.forEach { pin ->
+                        val title = pin.place?.name ?: "Around ${pin.region.name}"
+                        add(CustomAccessibilityAction("Open $title, ${pin.entries.size} entries") {
+                            openPin(pin)
+                            true
+                        })
+                    }
+                }
+            }
             .pointerInput(Unit) {
                 // Pinch and drag. Past the zoom limits the map stretches a little and springs back on release; a
                 // drag let go while moving keeps gliding and eases to a stop.
@@ -684,6 +796,17 @@ private fun PictureMap(
     val anchor = { region: Region -> dragging?.takeIf { it.first == region }?.second?.let { it.x to it.y } ?: savedNow[region.name] ?: region.label }
     Canvas(
         modifier
+            .semantics {
+                contentDescription = "Imported map with ${Regions.all.size} regions"
+                customActions = Regions.all.map { region ->
+                    val rows = placed.filter { it.region == region.name }
+                    val count = if (rows.isEmpty()) "" else ", ${rows.count { it.done }} of ${rows.size} done"
+                    CustomAccessibilityAction("Open ${region.name}$count") {
+                        pick(region)
+                        true
+                    }
+                }
+            }
             .pointerInput(Unit) {
                 detectTapGestures { tap ->
                     val rect = mapRect(Size(size.width.toFloat(), size.height.toFloat()), aspectNow)
